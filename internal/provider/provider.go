@@ -54,6 +54,8 @@ type STTRequest struct {
 	LanguageCode string
 	Timestamps   bool
 	Phrases      []string // boost phrases
+	Model        string   // provider model ID; empty uses the provider's default
+	Context      string   // plain-language description of the audio, for providers that take a prompt
 }
 
 // WordTimestamp represents a word with timing info.
@@ -68,6 +70,7 @@ type TranscriptionResult struct {
 	Text       string          `json:"text"`
 	Words      []WordTimestamp  `json:"words,omitempty"`
 	Confidence float64         `json:"confidence,omitempty"`
+	Model      string          `json:"model,omitempty"` // the model that actually ran, where the provider reports it
 }
 
 // STTProvider transcribes audio to text.

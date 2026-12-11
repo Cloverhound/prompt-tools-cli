@@ -239,10 +239,18 @@ prompt-tools transcribe --file recording.wav --output-file transcript.txt
 # Boost IVR-specific phrases
 prompt-tools transcribe --file recording.wav --phrases "IVR,UCCX,Webex"
 
-# Use AssemblyAI
+# Use AssemblyAI (model assemblyai-stt-3-7 by default)
 prompt-tools transcribe --file recording.wav --provider assemblyai
 
-# Use OpenAI
+# AssemblyAI with a plain-language description of the audio and key terms
+prompt-tools transcribe --file recording.wav --provider assemblyai \
+  --context "IVR prompts for a bank's card services line" --phrases "Webex,UCCX"
+
+# Pick a specific model
+prompt-tools transcribe --file recording.wav --provider assemblyai --model universal-2
+prompt-tools transcribe --file recording.wav --provider openai --model gpt-4o-transcribe
+
+# Use OpenAI (gpt-4o-mini-transcribe by default; whisper-1 with --timestamps)
 prompt-tools transcribe --file recording.wav --provider openai
 
 # Batch transcribe a directory
@@ -253,7 +261,18 @@ prompt-tools batch-transcribe --dir ./recordings --glob "*.mp3" --output-format 
 
 # Batch specific files
 prompt-tools batch-transcribe --files "a.wav,b.wav,c.wav" --output-dir ./transcripts
+
+# Batch with model, context and phrases (same flags as transcribe)
+prompt-tools batch-transcribe --dir ./recordings --provider assemblyai \
+  --context "Hospital appointment line prompts" --phrases "MyChart" --output-format csv
 ```
+
+Transcription flags:
+- `--model` — provider model ID. AssemblyAI defaults to `assemblyai-stt-3-7`; OpenAI to `gpt-4o-mini-transcribe` (`whisper-1` when `--timestamps` is set). Google ignores it.
+- `--context` — plain-language description of the audio. AssemblyAI only.
+- `--phrases` — comma-separated terms to boost. AssemblyAI sends them as key terms (word boost on `universal-2`), Google as speech contexts, OpenAI in its prompt.
+- Language codes such as `en-US` are sent to AssemblyAI as the base language (`en`).
+- AssemblyAI reports the model it ran: it appears as `model` in JSON output (`--timestamps` or `--output-file`) and in the `Model` column of batch CSV output.
 
 ## Configuration Examples
 

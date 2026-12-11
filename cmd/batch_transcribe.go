@@ -28,6 +28,13 @@ type batchResult struct {
 var batchTranscribeCmd = &cobra.Command{
 	Use:   "batch-transcribe",
 	Short: "Batch transcribe audio files",
+	Long: `Transcribe many audio files in parallel. Takes the same --model, --context and
+--phrases flags as transcribe; see "prompt-tools transcribe --help".
+
+CSV output has a Model column: the model the provider reports it ran
+(AssemblyAI only; empty for other providers).`,
+	Example: `  prompt-tools batch-transcribe --dir ./recordings --output-dir ./transcripts
+  prompt-tools batch-transcribe --dir ./recordings --provider assemblyai --context "Bank IVR prompts" --output-format csv`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		dir, _ := cmd.Flags().GetString("dir")
 		filesFlag, _ := cmd.Flags().GetString("files")
@@ -38,6 +45,9 @@ var batchTranscribeCmd = &cobra.Command{
 		outputFormat, _ := cmd.Flags().GetString("output-format")
 		concurrency, _ := cmd.Flags().GetInt("concurrency")
 		continueOnError, _ := cmd.Flags().GetBool("continue-on-error")
+		model, _ := cmd.Flags().GetString("model")
+		contextText, _ := cmd.Flags().GetString("context")
+		phrases, _ := cmd.Flags().GetString("phrases")
 
 		// Collect input files
 		var inputFiles []string
@@ -131,6 +141,11 @@ var batchTranscribeCmd = &cobra.Command{
 				req := &provider.STTRequest{
 					AudioFile:    file,
 					LanguageCode: language,
+					Model:        model,
+					Context:      contextText,
+				}
+				if phrases != "" {
+					req.Phrases = strings.Split(phrases, ",")
 				}
 
 				txResult, err := sttProvider.Transcribe(req)
@@ -235,13 +250,13 @@ func writeCSVResults(results []batchResult, outputDir string) error {
 	defer f.Close()
 
 	w := csv.NewWriter(f)
-	w.Write([]string{"File", "Transcript", "Confidence"})
+	w.Write([]string{"File", "Transcript", "Confidence", "Model"})
 	for _, r := range results {
 		if r.Err != nil {
-			w.Write([]string{filepath.Base(r.File), "ERROR: " + r.Err.Error(), ""})
+			w.Write([]string{filepath.Base(r.File), "ERROR: " + r.Err.Error(), "", ""})
 			continue
 		}
-		w.Write([]string{filepath.Base(r.File), r.Text, fmt.Sprintf("%.4f", r.Result.Confidence)})
+		w.Write([]string{filepath.Base(r.File), r.Text, fmt.Sprintf("%.4f", r.Result.Confidence), r.Result.Model})
 	}
 	w.Flush()
 	return w.Error()
@@ -257,6 +272,9 @@ func init() {
 	batchTranscribeCmd.Flags().String("output-format", "text", "Output format: text, json, csv")
 	batchTranscribeCmd.Flags().Int("concurrency", 5, "Parallel transcriptions")
 	batchTranscribeCmd.Flags().Bool("continue-on-error", false, "Keep going on failure")
+	batchTranscribeCmd.Flags().String("model", "", "Model ID (default: assemblyai-stt-3-7 for AssemblyAI, gpt-4o-mini-transcribe for OpenAI; Google ignores it)")
+	batchTranscribeCmd.Flags().String("context", "", "Plain-language description of the audio (AssemblyAI only)")
+	batchTranscribeCmd.Flags().String("phrases", "", "Comma-separated boost phrases")
 
 	rootCmd.AddCommand(batchTranscribeCmd)
 }

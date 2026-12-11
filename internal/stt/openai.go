@@ -65,9 +65,12 @@ func (o *OpenAISTT) Transcribe(req *provider.STTRequest) (*provider.Transcriptio
 
 	// Model field — gpt-4o-mini-transcribe doesn't support verbose_json/timestamps,
 	// so fall back to whisper-1 when timestamps are requested
-	model := "gpt-4o-mini-transcribe"
-	if req.Timestamps {
-		model = "whisper-1"
+	model := req.Model
+	if model == "" {
+		model = "gpt-4o-mini-transcribe"
+		if req.Timestamps {
+			model = "whisper-1"
+		}
 	}
 	if err := w.WriteField("model", model); err != nil {
 		return nil, err

@@ -167,18 +167,21 @@ Sync recognition for short audio, phrase boosting, word-level timestamps.
 
 ### AssemblyAI
 
-Async transcription with polling, high accuracy, automatic punctuation.
+Async transcription with polling, high accuracy, automatic punctuation. Uses `assemblyai-stt-3-7` unless `--model` names another. `--context` gives it a plain-language description of the audio, and `--phrases` sends key terms. Language codes such as `en-US` are sent as the base language (`en`).
 
 ```bash
 prompt-tools transcribe --file recording.wav --provider assemblyai
+prompt-tools transcribe --file recording.wav --provider assemblyai \
+  --context "IVR prompts for a bank's card services line" --phrases "Webex,UCCX"
 ```
 
 ### OpenAI
 
-Synchronous transcription using Whisper and GPT-4o models. Supports word timestamps and phrase boosting via prompt.
+Synchronous transcription using Whisper and GPT-4o models. Supports word timestamps and phrase boosting via prompt. Uses `gpt-4o-mini-transcribe` (or `whisper-1` with `--timestamps`) unless `--model` names another.
 
 ```bash
 prompt-tools transcribe --file recording.wav --provider openai
+prompt-tools transcribe --file recording.wav --provider openai --model gpt-4o-transcribe
 ```
 
 ## Bulk Processing
@@ -224,7 +227,12 @@ prompt-tools batch-transcribe --files "a.wav,b.wav" --output-format csv
 
 # With concurrency
 prompt-tools batch-transcribe --dir ./recordings --concurrency 10 --continue-on-error
+
+# Model, context and phrases work as in transcribe
+prompt-tools batch-transcribe --dir ./recordings --provider assemblyai --context "Bank IVR prompts" --output-format csv
 ```
+
+CSV output includes a `Model` column with the model the provider reports it ran (AssemblyAI only).
 
 ## Authentication
 

@@ -16,6 +16,10 @@ import (
 
 const assemblyAIEndpoint = "https://api.assemblyai.com/v2"
 
+// AssemblyAI's newest pre-recorded model. It is named on every request: an account that names none
+// keeps whatever model it last used, which can be Universal-2.
+const assemblyAIDefaultModel = "assemblyai-stt-3-7"
+
 type AssemblyAISTT struct {
 	apiKey string
 }
@@ -50,17 +54,33 @@ func (a *AssemblyAISTT) Transcribe(req *provider.STTRequest) (*provider.Transcri
 	}
 
 	// Step 2: Create transcription
+	model := req.Model
+	if model == "" {
+		model = assemblyAIDefaultModel
+	}
 	txBody := map[string]any{
-		"audio_url": uploadURL,
+		"audio_url":     uploadURL,
+		"speech_models": []string{model},
 	}
 	if req.LanguageCode != "" {
-		txBody["language_code"] = req.LanguageCode
+		// AssemblyAI rejects BCP-47 tags such as en-US, and a regional code 3.7 does not know falls back to
+		// Universal-2; the base code ("en") covers the regional variants.
+		base, _, _ := strings.Cut(strings.ReplaceAll(req.LanguageCode, "_", "-"), "-")
+		txBody["language_code"] = strings.ToLower(base)
 	}
 	if req.Timestamps {
 		// AssemblyAI always includes word timestamps by default
 	}
 	if len(req.Phrases) > 0 {
-		txBody["word_boost"] = req.Phrases
+		// Universal-2 takes word_boost; the newer models take keyterms_prompt instead.
+		if model == "universal-2" {
+			txBody["word_boost"] = req.Phrases
+		} else {
+			txBody["keyterms_prompt"] = req.Phrases
+		}
+	}
+	if req.Context != "" {
+		txBody["prompt"] = req.Context
 	}
 
 	txJSON, err := json.Marshal(txBody)
@@ -174,6 +194,7 @@ func (a *AssemblyAISTT) poll(transcriptID string, timestamps bool) (*provider.Tr
 			Status     string  `json:"status"`
 			Text       string  `json:"text"`
 			Confidence float64 `json:"confidence"`
+			ModelUsed  string  `json:"speech_model_used"`
 			Words      []struct {
 				Text  string `json:"text"`
 				Start int    `json:"start"`
@@ -190,6 +211,7 @@ func (a *AssemblyAISTT) poll(transcriptID string, timestamps bool) (*provider.Tr
 			txResult := &provider.TranscriptionResult{
 				Text:       result.Text,
 				Confidence: result.Confidence,
+				Model:      result.ModelUsed,
 			}
 			if timestamps {
 				for _, w := range result.Words {
