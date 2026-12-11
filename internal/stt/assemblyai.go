@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -16,16 +17,21 @@ import (
 
 const assemblyAIEndpoint = "https://api.assemblyai.com/v2"
 
-// AssemblyAI's newest pre-recorded model. It is named on every request: an account that names none
-// keeps whatever model it last used, which can be Universal-2.
+// AssemblyAI's newest pre-recorded model. It is named on every request so that the model, and the
+// transcripts it produces, change only when this constant does, not when AssemblyAI moves its default.
 const assemblyAIDefaultModel = "assemblyai-stt-3-7"
 
+// AssemblyAI allows 60 status requests a minute per transcript.
+const assemblyAIPollInterval = 2 * time.Second
+
 type AssemblyAISTT struct {
-	apiKey string
+	apiKey       string
+	endpoint     string
+	pollInterval time.Duration
 }
 
 func NewAssemblyAISTT(auth provider.AuthConfig) provider.STTProvider {
-	return &AssemblyAISTT{apiKey: auth.APIKey}
+	return &AssemblyAISTT{apiKey: auth.APIKey, endpoint: assemblyAIEndpoint, pollInterval: assemblyAIPollInterval}
 }
 
 func init() {
@@ -72,12 +78,7 @@ func (a *AssemblyAISTT) Transcribe(req *provider.STTRequest) (*provider.Transcri
 		// AssemblyAI always includes word timestamps by default
 	}
 	if len(req.Phrases) > 0 {
-		// Universal-2 takes word_boost; the newer models take keyterms_prompt instead.
-		if model == "universal-2" {
-			txBody["word_boost"] = req.Phrases
-		} else {
-			txBody["keyterms_prompt"] = req.Phrases
-		}
+		txBody["keyterms_prompt"] = req.Phrases
 	}
 	if req.Context != "" {
 		txBody["prompt"] = req.Context
@@ -89,10 +90,10 @@ func (a *AssemblyAISTT) Transcribe(req *provider.STTRequest) (*provider.Transcri
 	}
 
 	if config.Debug() {
-		fmt.Printf("[DEBUG] POST %s/transcript\n", assemblyAIEndpoint)
+		fmt.Printf("[DEBUG] POST %s/transcript\n", a.endpoint)
 	}
 
-	httpReq, err := http.NewRequest("POST", assemblyAIEndpoint+"/transcript", strings.NewReader(string(txJSON)))
+	httpReq, err := http.NewRequest("POST", a.endpoint+"/transcript", strings.NewReader(string(txJSON)))
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +128,7 @@ func (a *AssemblyAISTT) Transcribe(req *provider.STTRequest) (*provider.Transcri
 }
 
 func (a *AssemblyAISTT) upload(data []byte) (string, error) {
-	url := assemblyAIEndpoint + "/upload"
+	url := a.endpoint + "/upload"
 
 	if config.Debug() {
 		fmt.Printf("[DEBUG] POST %s (%d bytes)\n", url, len(data))
@@ -166,7 +167,7 @@ func (a *AssemblyAISTT) upload(data []byte) (string, error) {
 }
 
 func (a *AssemblyAISTT) poll(transcriptID string, timestamps bool) (*provider.TranscriptionResult, error) {
-	url := fmt.Sprintf("%s/transcript/%s", assemblyAIEndpoint, url.PathEscape(transcriptID))
+	url := fmt.Sprintf("%s/transcript/%s", a.endpoint, url.PathEscape(transcriptID))
 
 	for {
 		if config.Debug() {
@@ -188,6 +189,14 @@ func (a *AssemblyAISTT) poll(transcriptID string, timestamps bool) (*provider.Tr
 		resp.Body.Close()
 		if err != nil {
 			return nil, err
+		}
+
+		if resp.StatusCode == http.StatusTooManyRequests {
+			time.Sleep(retryAfter(resp.Header.Get("Retry-After"), a.pollInterval))
+			continue
+		}
+		if resp.StatusCode != http.StatusOK {
+			return nil, fmt.Errorf("AssemblyAI API error (%d): %s", resp.StatusCode, string(body))
 		}
 
 		var result struct {
@@ -226,7 +235,16 @@ func (a *AssemblyAISTT) poll(transcriptID string, timestamps bool) (*provider.Tr
 		case "error":
 			return nil, fmt.Errorf("transcription failed: %s", result.Error)
 		default:
-			time.Sleep(2 * time.Second)
+			time.Sleep(a.pollInterval)
 		}
 	}
+}
+
+// retryAfter reads a Retry-After header given in seconds, falling back when it is absent or unparseable.
+func retryAfter(header string, fallback time.Duration) time.Duration {
+	secs, err := strconv.Atoi(strings.TrimSpace(header))
+	if err != nil || secs < 0 {
+		return fallback
+	}
+	return time.Duration(secs) * time.Second
 }

@@ -270,7 +270,7 @@ prompt-tools batch-transcribe --dir ./recordings --provider assemblyai \
 Transcription flags:
 - `--model` — provider model ID. AssemblyAI defaults to `assemblyai-stt-3-7`; OpenAI to `gpt-4o-mini-transcribe` (`whisper-1` when `--timestamps` is set). Google ignores it.
 - `--context` — plain-language description of the audio. AssemblyAI only.
-- `--phrases` — comma-separated terms to boost. AssemblyAI sends them as key terms (word boost on `universal-2`), Google as speech contexts, OpenAI in its prompt.
+- `--phrases` — comma-separated terms to boost. AssemblyAI sends them as key terms (up to 1,000 on `assemblyai-stt-3-7`, 200 on `universal-2`), Google as speech contexts, OpenAI in its prompt.
 - Language codes such as `en-US` are sent to AssemblyAI as the base language (`en`).
 - AssemblyAI reports the model it ran: it appears as `model` in JSON output (`--timestamps` or `--output-file`) and in the `Model` column of batch CSV output.
 

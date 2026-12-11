@@ -26,7 +26,8 @@ Google ignores --model.
 bank"). Only AssemblyAI uses it.
 
 --phrases boosts recognition of specific words. AssemblyAI sends them as key
-terms (word boost on universal-2), Google as speech contexts, OpenAI in its prompt.
+terms (up to 1,000 on assemblyai-stt-3-7, 200 on universal-2), Google as speech
+contexts, OpenAI in its prompt.
 
 Language codes such as en-US are sent to AssemblyAI as the base language (en).`,
 	Example: `  prompt-tools transcribe --file recording.wav
