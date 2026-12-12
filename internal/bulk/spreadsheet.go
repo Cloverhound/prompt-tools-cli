@@ -21,7 +21,7 @@ type Row struct {
 	Encoding     string
 	Notes        string
 	Style        string // voice steering prompt (optional, Gemini voices with GCP auth)
-	LanguageCode string // language code override (optional, Gemini voices)
+	LanguageCode string // language code override (optional, Gemini and ElevenLabs voices)
 }
 
 // ParseFile reads an xlsx or csv file and returns prompt rows.

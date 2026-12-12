@@ -29,8 +29,10 @@ type TTSRequest struct {
 	SpeakingRate float64
 	Pitch        float64
 	VolumeGainDb float64
-	Style        string // voice steering prompt (Cloud TTS with OAuth2 only)
-	LanguageCode string // language code for voices without language in the name (default: en-US)
+	Style        string   // voice steering prompt (Cloud TTS with OAuth2 only)
+	LanguageCode string   // language code for voices without language in the name (default: en-US)
+	Stability    *float64 // ElevenLabs voice stability, 0–1; nil uses the provider default
+	Similarity   *float64 // ElevenLabs similarity boost, 0–1; nil uses the provider default
 }
 
 // TTSResult contains the synthesized audio.
@@ -68,7 +70,7 @@ type WordTimestamp struct {
 // TranscriptionResult contains the transcribed text.
 type TranscriptionResult struct {
 	Text       string          `json:"text"`
-	Words      []WordTimestamp  `json:"words,omitempty"`
+	Words      []WordTimestamp `json:"words,omitempty"`
 	Confidence float64         `json:"confidence,omitempty"`
 	Model      string          `json:"model,omitempty"` // the model that actually ran, where the provider reports it
 }

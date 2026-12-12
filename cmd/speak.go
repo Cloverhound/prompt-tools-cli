@@ -35,10 +35,15 @@ See 'prompt-tools gemini-guide' for detailed steering instructions and bracket t
 
 ElevenLabs voices can be specified by name (e.g., Sarah, Roger) or voice ID.
 ElevenLabs models (override with --model):
-  eleven_v3                     Latest, highest quality (default)
-  eleven_multilingual_v2        High quality, multilingual
-  eleven_flash_v2_5             Fast, low latency
-  eleven_turbo_v2_5             Low latency, multilingual
+  eleven_v4                     Latest, most expressive (default)
+  eleven_v4_turbo               Latest, low latency
+  eleven_v3                     Previous generation; use it to match prompts made with v3
+  eleven_multilingual_v2        Multilingual
+  eleven_flash_v2_5             Fast, low latency, lowest cost
+ElevenLabs takes --language (sent as the base code, e.g. fr; ignored by eleven_multilingual_v2),
+--stability (0–1, default 0.5; lower is more expressive) and --similarity (0–1, default 0.75).
+SSML is converted to plain text for ElevenLabs, Gemini and OpenAI: breaks become "...", and
+<sub alias> is replaced by its alias.
 
 OpenAI voices: alloy, ash, ballad, coral, echo, fable, nova, onyx, sage, shimmer, verse.
 OpenAI models (override with --model):
@@ -54,6 +59,7 @@ Examples:
   prompt-tools speak "Hello" --voice Kore --model gemini-2.5-flash-preview-tts -o hello.wav
   prompt-tools speak --provider elevenlabs --voice Sarah -o hello.wav
   prompt-tools speak --provider elevenlabs --voice Sarah --model eleven_v3 -o hello.wav
+  prompt-tools speak "Bienvenue" --provider elevenlabs --voice Sarah --language fr-FR --stability 0.3 -o bienvenue.wav
   prompt-tools speak --provider openai --voice alloy -o hello.wav
   prompt-tools speak --provider openai --voice nova --model tts-1-hd -o hello.wav
   prompt-tools speak "Hello" --voice Achernar --style "speak warmly and professionally" -o hello.wav
@@ -104,6 +110,21 @@ Examples:
 		}
 		if outputPath == "" {
 			return fmt.Errorf("--output is required")
+		}
+
+		var stability, similarity *float64
+		for _, f := range []struct {
+			name string
+			dst  **float64
+		}{{"stability", &stability}, {"similarity", &similarity}} {
+			if !cmd.Flags().Changed(f.name) {
+				continue
+			}
+			v, _ := cmd.Flags().GetFloat64(f.name)
+			if v < 0 || v > 1 {
+				return fmt.Errorf("--%s must be between 0 and 1", f.name)
+			}
+			*f.dst = &v
 		}
 
 		// Load config for defaults
@@ -204,6 +225,8 @@ Examples:
 			VolumeGainDb: volumeGainDb,
 			Style:        style,
 			LanguageCode: language,
+			Stability:    stability,
+			Similarity:   similarity,
 		}
 
 		result, err := tts.Synthesize(req)
@@ -244,9 +267,11 @@ func init() {
 	speakCmd.Flags().Float64("speaking-rate", 0, "Speaking rate multiplier")
 	speakCmd.Flags().Float64("pitch", 0, "Pitch in semitones")
 	speakCmd.Flags().Float64("volume-gain-db", 0, "Volume gain in dB")
-	speakCmd.Flags().String("model", "", "TTS model (Gemini: gemini-2.5-pro-preview-tts; ElevenLabs: eleven_v3; OpenAI: gpt-4o-mini-tts, tts-1-hd)")
+	speakCmd.Flags().String("model", "", "TTS model (Gemini: gemini-2.5-pro-preview-tts; ElevenLabs: eleven_v4, eleven_v3; OpenAI: gpt-4o-mini-tts, tts-1-hd)")
 	speakCmd.Flags().String("style", "", "Voice steering prompt (Gemini voices with GCP auth only)")
-	speakCmd.Flags().String("language", "", "Language code for Gemini voices (default: en-US)")
+	speakCmd.Flags().String("language", "", "Language code for Gemini (default: en-US) and ElevenLabs voices")
+	speakCmd.Flags().Float64("stability", 0.5, "ElevenLabs voice stability, 0–1 (lower is more expressive)")
+	speakCmd.Flags().Float64("similarity", 0.75, "ElevenLabs similarity boost, 0–1")
 
 	rootCmd.AddCommand(speakCmd)
 }

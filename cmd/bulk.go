@@ -34,7 +34,7 @@ Input format (row 1 = headers, skipped automatically):
   - Voice, Sample Rate, Encoding, Style, and Language are optional (defaults from config).
   - SSML column: yes/no — whether Text contains SSML markup.
   - Style column: voice steering prompt (Gemini voices with GCP OAuth2 auth only).
-  - Language column: language code for Gemini voices (default: en-US).
+  - Language column: language code for Gemini voices (default: en-US) and ElevenLabs voices.
   - Filename supports subdirectories (e.g., en-US/welcome.wav) — folders are created automatically.
 
 Examples:

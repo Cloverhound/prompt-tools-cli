@@ -249,10 +249,9 @@ func (g *GoogleTTS) synthesizeGemini(req *provider.TTSRequest) (*provider.TTSRes
 		}
 	}
 
-	// Build the text content — Gemini TTS doesn't support SSML, so strip tags
 	text := req.Text
 	if req.SSML != "" {
-		text = req.SSML
+		text = ssmlToText(req.SSML)
 	}
 
 	body := map[string]any{

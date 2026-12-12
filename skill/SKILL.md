@@ -100,12 +100,18 @@ ElevenLabs voices can be specified by friendly name (e.g., `Sarah`, `Roger`) or 
 
 | Model | Quality | Notes |
 |---|---|---|
-| **eleven_v3** | Highest | Latest model (default) |
+| **eleven_v4** | Highest | Latest, most expressive (default) |
+| **eleven_v4_turbo** | High | Latest, low latency |
+| **eleven_v3** | High | Previous generation; use it to match prompts already made with v3 |
 | **eleven_multilingual_v2** | High | Multilingual |
-| **eleven_flash_v2_5** | Good | Fast, low latency |
-| **eleven_turbo_v2_5** | Good | Low latency, multilingual |
+| **eleven_flash_v2_5** | Good | Fast, low latency, lowest cost |
 
-Override model with `--model`. List voices with `prompt-tools voices --provider elevenlabs`.
+Override model with `--model`. When regenerating part of an existing ElevenLabs prompt set, pass the model the set was made with, or the new prompts will sound different.
+
+- `--language` is sent as the base language code (`fr-FR` → `fr`); `eleven_multilingual_v2` ignores it.
+- `--stability` (0–1, default 0.5; lower is more expressive) and `--similarity` (0–1, default 0.75) set the voice settings.
+- Audio tags in square brackets (`[whispers]`, `[excited]`, `[sighs]`) work on v3 and v4.
+- SSML is converted to plain text: `<break>` becomes `...` (a pause on v3/v4), `<sub alias>` becomes its alias, other tags are dropped. The same applies to Gemini and OpenAI voices. List voices with `prompt-tools voices --provider elevenlabs`.
 
 **ElevenLabs API key requires these permissions:** Text to Speech > Access, Voices > Read, Models > Access.
 
@@ -149,7 +155,10 @@ prompt-tools speak "Hello" --format mp3 -o hello.mp3
 prompt-tools speak "Hello" --provider elevenlabs --voice Sarah -o hello.wav
 
 # ElevenLabs with specific model
-prompt-tools speak "Hello" --provider elevenlabs --voice Sarah --model eleven_multilingual_v2 -o hello.wav
+prompt-tools speak "Hello" --provider elevenlabs --voice Sarah --model eleven_v3 -o hello.wav
+
+# ElevenLabs with language and voice settings
+prompt-tools speak "Bienvenue" --provider elevenlabs --voice Sarah --language fr-FR --stability 0.3 --similarity 0.8 -o bienvenue.wav
 
 # OpenAI provider
 prompt-tools speak "Hello" --provider openai --voice alloy -o hello.wav
@@ -161,7 +170,7 @@ prompt-tools speak "Hello" --provider openai --voice nova --model tts-1-hd -o he
 prompt-tools speak "Hello world" --voice Achernar --style "speak warmly and professionally" -o hello.wav
 prompt-tools speak "Welcome to support" --voice Kore --style "cheerful and upbeat tone" -o welcome.wav
 
-# Language override for Gemini voices (default: en-US)
+# Language override for Gemini (default: en-US) and ElevenLabs voices
 prompt-tools speak "Bonjour le monde" --voice Achernar --language fr-FR -o bonjour.wav
 ```
 
@@ -220,7 +229,7 @@ prompt-tools bulk generate --file prompts.xlsx --output-dir ./output --continue-
 - Row 1 = headers (skipped). Rows starting with `#` = skipped.
 - Columns for Sample Rate, Encoding, Style, and Language are optional per-row overrides.
 - Style: voice steering prompt (Gemini voices with GCP OAuth2 auth only).
-- Language: language code for Gemini voices (default: en-US).
+- Language: language code for Gemini voices (default: en-US) and ElevenLabs voices.
 - Supports both `.xlsx` and `.csv` input (auto-detected by extension).
 - Filename supports subdirectories (e.g., `en-US/welcome.wav`) — folders are created automatically under `--output-dir`.
 

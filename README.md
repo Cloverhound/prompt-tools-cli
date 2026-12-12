@@ -132,14 +132,18 @@ Premium natural voices. Output is converted to IVR-compatible formats (mu-law/A-
 
 | Model | Quality | Notes |
 |-------|---------|-------|
-| `eleven_v3` | Highest | Latest model (default) |
+| `eleven_v4` | Highest | Latest, most expressive (default) |
+| `eleven_v4_turbo` | High | Latest, low latency |
+| `eleven_v3` | High | Previous generation; use it to match prompts made with v3 |
 | `eleven_multilingual_v2` | High | Multilingual |
-| `eleven_flash_v2_5` | Good | Fast, low latency |
-| `eleven_turbo_v2_5` | Good | Low latency, multilingual |
+| `eleven_flash_v2_5` | Good | Fast, low latency, lowest cost |
+
+`--language` is sent as the base language code (`fr-FR` → `fr`); `eleven_multilingual_v2` ignores it. `--stability` (0–1, default 0.5; lower is more expressive) and `--similarity` (0–1, default 0.75) set the voice settings. Audio tags such as `[whispers]` or `[excited]` work on v3 and v4. SSML is converted to plain text: breaks become `...`, which v3 and v4 read as a pause.
 
 ```bash
 prompt-tools speak "Hello" --provider elevenlabs --voice Sarah -o hello.wav
-prompt-tools speak "Hello" --provider elevenlabs --voice Sarah --model eleven_multilingual_v2 -o hello.wav
+prompt-tools speak "Hello" --provider elevenlabs --voice Sarah --model eleven_v3 -o hello.wav
+prompt-tools speak "Bienvenue" --provider elevenlabs --voice Sarah --language fr-FR --stability 0.3 -o bienvenue.wav
 prompt-tools voices --provider elevenlabs --output table
 ```
 

@@ -35,8 +35,7 @@ func (o *OpenAITTS) Name() string { return "openai" }
 func (o *OpenAITTS) Synthesize(req *provider.TTSRequest) (*provider.TTSResult, error) {
 	text := req.Text
 	if req.SSML != "" {
-		// OpenAI doesn't support SSML, use as plain text
-		text = req.SSML
+		text = ssmlToText(req.SSML)
 	}
 
 	model := "gpt-4o-mini-tts"

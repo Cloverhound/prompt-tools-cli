@@ -15,12 +15,15 @@ import (
 
 const elevenlabsEndpoint = "https://api.elevenlabs.io/v1"
 
+const elevenlabsDefaultModel = "eleven_v4"
+
 type ElevenLabsTTS struct {
-	apiKey string
+	apiKey   string
+	endpoint string
 }
 
 func NewElevenLabsTTS(auth provider.AuthConfig) provider.TTSProvider {
-	return &ElevenLabsTTS{apiKey: auth.APIKey}
+	return &ElevenLabsTTS{apiKey: auth.APIKey, endpoint: elevenlabsEndpoint}
 }
 
 func init() {
@@ -40,8 +43,7 @@ func (e *ElevenLabsTTS) Synthesize(req *provider.TTSRequest) (*provider.TTSResul
 
 	text := req.Text
 	if req.SSML != "" {
-		// ElevenLabs doesn't support SSML, strip tags and use plain text
-		text = req.SSML
+		text = ssmlToText(req.SSML)
 	}
 
 	// Request PCM output from ElevenLabs so we can convert to mulaw/alaw
@@ -50,19 +52,31 @@ func (e *ElevenLabsTTS) Synthesize(req *provider.TTSRequest) (*provider.TTSResul
 		outputFormat = "mp3_44100_128"
 	}
 
-	// Default to eleven_v3; allow override via --model
-	modelID := "eleven_v3"
+	modelID := elevenlabsDefaultModel
 	if req.Model != "" {
 		modelID = req.Model
+	}
+
+	stability, similarity := 0.5, 0.75
+	if req.Stability != nil {
+		stability = *req.Stability
+	}
+	if req.Similarity != nil {
+		similarity = *req.Similarity
 	}
 
 	body := map[string]any{
 		"text":     text,
 		"model_id": modelID,
 		"voice_settings": map[string]any{
-			"stability":        0.5,
-			"similarity_boost": 0.75,
+			"stability":        stability,
+			"similarity_boost": similarity,
 		},
+	}
+	// ElevenLabs takes ISO 639-1 codes, and Multilingual v2 does not accept language_code at all.
+	if req.LanguageCode != "" && modelID != "eleven_multilingual_v2" {
+		base, _, _ := strings.Cut(strings.ReplaceAll(req.LanguageCode, "_", "-"), "-")
+		body["language_code"] = strings.ToLower(base)
 	}
 
 	bodyJSON, err := json.Marshal(body)
@@ -70,7 +84,7 @@ func (e *ElevenLabsTTS) Synthesize(req *provider.TTSRequest) (*provider.TTSResul
 		return nil, err
 	}
 
-	reqURL := fmt.Sprintf("%s/text-to-speech/%s?output_format=%s", elevenlabsEndpoint, url.PathEscape(voiceID), url.QueryEscape(outputFormat))
+	reqURL := fmt.Sprintf("%s/text-to-speech/%s?output_format=%s", e.endpoint, url.PathEscape(voiceID), url.QueryEscape(outputFormat))
 
 	if config.Debug() {
 		fmt.Printf("[DEBUG] POST %s\n", reqURL)
@@ -175,7 +189,7 @@ func isAlphanumeric(s string) bool {
 }
 
 func (e *ElevenLabsTTS) ListVoices(languageCode string) ([]provider.Voice, error) {
-	url := fmt.Sprintf("%s/voices", elevenlabsEndpoint)
+	url := fmt.Sprintf("%s/voices", e.endpoint)
 
 	if config.Debug() {
 		fmt.Printf("[DEBUG] GET %s\n", url)
